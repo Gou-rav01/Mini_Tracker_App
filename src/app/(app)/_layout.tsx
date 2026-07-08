@@ -19,7 +19,7 @@ export default function AppLayout() {
 
   return (
     <Stack>
-      <Stack.Screen name="index" options={{ title: 'My Items' }} />
+      <Stack.Screen name="index" options={{ title: 'My Items', headerShown: false }} />
       <Stack.Screen name="item-form" options={{ title: 'Item', presentation: 'modal' }} />
     </Stack>
   );

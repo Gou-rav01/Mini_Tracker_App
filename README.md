@@ -41,6 +41,7 @@
 ## Trade-offs made
 
 - Chose Realtime as the real-world feature instead of offline-first because it is simpler to implement and demo in the take-home timeline.
+- Bonus offline-first: create new items while offline using a local cache + a queued insert. When the device reconnects, the queued inserts sync to Supabase and the list updates.
 - On realtime events, the app refetches the full list instead of patching individual rows. This keeps behavior simple and reliable for small/medium lists.
 - Edit screen loads items and finds by id in memory instead of a dedicated `getItemById` query to keep the service layer minimal.
 - UI is intentionally simple and functional, without animation-heavy polish.
@@ -49,7 +50,7 @@
 
 - Add tests for auth flow, items service, and key UI interactions.
 - Improve list performance for large datasets (pagination, row memoization, `getItemLayout`).
-- Add offline queue + local cache for offline-first behavior.
+- Expand offline-first to cover edit/delete, plus conflict resolution.
 - Add stronger client-side form validation and better loading/empty/error states.
 - Generate and use Supabase database types directly from schema.
 

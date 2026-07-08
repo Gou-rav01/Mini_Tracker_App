@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,11 +20,12 @@ import { useItems } from '@/hooks/useItems';
 import { signOut } from '@/services/auth';
 import { removeItem } from '@/services/items';
 import type { Item } from '@/types/item';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ItemsScreen() {
   const { user } = useAuth();
-  const { items, setItems, loading, refreshing, error, refresh } = useItems();
-
+  const { items, setItems, loading, refreshing, error, refresh } = useItems(user?.id);
+  const insets = useSafeAreaInsets();
   function openEdit(item: Item) {
     router.push({ pathname: '/item-form', params: { id: item.id } });
   }
@@ -44,9 +48,18 @@ export default function ItemsScreen() {
     ]);
   }
 
-  async function logout() {
-    await signOut();
-    router.replace('/login');
+  function confirmLogout() {
+    Alert.alert('Sign out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          router.replace('/login');
+        },
+      },
+    ]);
   }
 
   if (loading) {
@@ -59,14 +72,20 @@ export default function ItemsScreen() {
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.heading}>My Items</Text>
-          <Text style={styles.email}>{user?.email}</Text>
+      {Platform.OS === 'android' && (
+        <RNStatusBar barStyle="dark-content" backgroundColor="#fff" />
+      )}
+      <StatusBar style="dark" />
+      <View style={[styles.headerSection, { paddingTop: insets.top }]}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.heading}>My Items</Text>
+            <Text style={styles.email}>{user?.email}</Text>
+          </View>
+          <Pressable style={styles.logoutBtn} onPress={confirmLogout}>
+            <Text style={styles.logoutBtnText}>Sign out</Text>
+          </Pressable>
         </View>
-        <Pressable onPress={logout}>
-          <Text style={styles.logout}>Sign out</Text>
-        </Pressable>
       </View>
 
       {error ? <Text style={styles.err}>{error}</Text> : null}
@@ -92,19 +111,30 @@ export default function ItemsScreen() {
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#F9FAFB' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F9FAFB' },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 8,
+  headerSection: {
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
+  },
   heading: { fontSize: 22, fontWeight: '700', color: Colors.light.text },
   email: { fontSize: 13, color: Colors.light.textSecondary, marginTop: 2 },
-  logout: { color: '#2563EB', fontSize: 14, fontWeight: '600' },
+  logoutBtn: {
+    borderWidth: 1,
+    borderColor: '#DC2626',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+  },
+  logoutBtnText: { color: '#DC2626', fontSize: 14, fontWeight: '600' },
   list: { padding: 16, paddingBottom: 96 },
   listEmpty: { flexGrow: 1, padding: 16, justifyContent: 'center' },
   empty: { textAlign: 'center', color: Colors.light.textSecondary, fontSize: 15 },

@@ -11,11 +11,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 
 import { FormError } from '@/components/form-error';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { enqueueOfflineCreate } from '@/services/offlineItems';
 import { addItem, getItems, saveItem } from '@/services/items';
+import { emitItemsCacheUpdated } from '@/services/itemEvents';
 import type { ItemStatus } from '@/types/item';
 
 export default function ItemFormScreen() {
@@ -29,6 +32,14 @@ export default function ItemFormScreen() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(editing);
   const [busy, setBusy] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    const unsub = NetInfo.addEventListener((state) => {
+      setIsOnline(Boolean(state.isConnected));
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -65,8 +76,21 @@ export default function ItemFormScreen() {
     setBusy(true);
     try {
       if (editing && id) {
+        if (!isOnline) {
+          setError('Go online to edit items');
+          return;
+        }
         await saveItem(id, { title, amount: amt, status });
       } else {
+        if (!isOnline) {
+          const clientId = `tmp_${Date.now()}`;
+          const createdAt = new Date().toISOString();
+          await enqueueOfflineCreate(user.id, clientId, { title, amount: amt, status }, createdAt);
+          emitItemsCacheUpdated();
+          router.back();
+          return;
+        }
+
         await addItem(user.id, { title, amount: amt, status });
       }
       router.back();
