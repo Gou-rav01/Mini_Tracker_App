@@ -1,9 +1,9 @@
-import type { AuthErrorResponse } from '@supabase/supabase-js';
+import type { AuthError as SupabaseAuthError } from '@supabase/supabase-js';
 
 import { supabase } from '@/services/supabase';
 import type { AuthError } from '@/types/auth';
 
-function mapAuthError(error: AuthErrorResponse): AuthError {
+function mapAuthError(error: SupabaseAuthError): AuthError {
   const message = error.message.toLowerCase();
 
   if (message.includes('invalid login credentials') || message.includes('invalid email or password')) {

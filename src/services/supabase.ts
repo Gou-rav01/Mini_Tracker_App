@@ -20,22 +20,30 @@ export type Database = {
     Tables: {
       items: {
         Row: Item;
-        Insert: Omit<Item, 'id' | 'created_at'> & {
+        Insert: {
+          user_id: string;
+          title: string;
+          amount: number;
+          status: Item['status'];
           id?: string;
           created_at?: string;
         };
-        Update: Partial<Omit<Item, 'id' | 'user_id' | 'created_at'>>;
+        Update: {
+          title?: string;
+          amount?: number;
+          status?: Item['status'];
+        };
       };
     };
     Enums: {
-      item_status: 'pending' | 'done';
+      item_status: Item['status'];
     };
   };
 };
 
-export const supabase = createClient<Database>(
-  supabaseUrl ?? '',
-  supabaseAnonKey ?? '',
+export const supabase = createClient(
+  supabaseUrl ?? 'https://placeholder.supabase.co',
+  supabaseAnonKey ?? 'placeholder-anon-key',
   {
     auth: {
       storage: AsyncStorage,
