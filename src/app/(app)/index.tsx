@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,40 +13,14 @@ import { router } from 'expo-router';
 import { ItemCard } from '@/components/ItemCard';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { useItems } from '@/hooks/useItems';
 import { signOut } from '@/services/auth';
-import { deleteItem, fetchItems } from '@/services/items';
+import { deleteItem } from '@/services/items';
 import type { Item } from '@/types/item';
 
 export default function ItemsScreen() {
   const { user } = useAuth();
-  const [items, setItems] = useState<Item[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState('');
-
-  const loadItems = useCallback(async (isPullToRefresh = false) => {
-    if (isPullToRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-
-    try {
-      setError('');
-      const data = await fetchItems();
-      setItems(data);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load items.';
-      setError(message);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadItems();
-  }, [loadItems]);
+  const { items, setItems, isLoading, isRefreshing, error, loadItems } = useItems();
 
   function handleEdit(item: Item) {
     router.push({
@@ -94,6 +67,7 @@ export default function ItemsScreen() {
         <View>
           <Text style={styles.heading}>My Items</Text>
           <Text style={styles.email}>{user?.email}</Text>
+          <Text style={styles.liveBadge}>Live updates enabled</Text>
         </View>
         <Pressable onPress={handleSignOut}>
           <Text style={styles.signOut}>Sign out</Text>
@@ -117,10 +91,7 @@ export default function ItemsScreen() {
         )}
       />
 
-      <Pressable
-        style={styles.fab}
-        onPress={() => router.push('/item-form')}
-      >
+      <Pressable style={styles.fab} onPress={() => router.push('/item-form')}>
         <Text style={styles.fabText}>+</Text>
       </Pressable>
     </View>
@@ -158,6 +129,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.light.textSecondary,
     marginTop: 2,
+  },
+  liveBadge: {
+    fontSize: 11,
+    color: '#059669',
+    marginTop: 4,
+    fontWeight: '600',
   },
   signOut: {
     color: '#2563EB',
