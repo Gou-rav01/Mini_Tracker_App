@@ -13,11 +13,17 @@
 
 3. In Supabase, open **SQL Editor**, paste the full contents of `supabase/migrations/001_initial_schema.sql`, and run it.
 
-4. In Supabase, go to **Project Settings → API** and copy:
+4. Deploy the Edge Function:
+   ```bash
+   supabase functions deploy pending-summary
+   ```
+   Run this after linking your local project to your Supabase project.
+
+5. In Supabase, go to **Project Settings → API** and copy:
    - Project URL
    - `anon` public key
 
-5. Create your env file:
+6. Create your env file:
    ```bash
    cp .env.example .env
    ```
@@ -28,19 +34,42 @@
    ```
    Do not commit `.env` or use the service role key.
 
-6. Start the app:
+7. Start the app:
    ```bash
    npm start
    ```
    Press `i` for iOS simulator or `a` for Android emulator.
 
-7. Sign up in the app and start adding items.
+8. Sign up in the app and start adding items.
 
    For local testing, you can turn off email confirmation in Supabase: **Authentication → Providers → Email**.
+
+9. Expo Go version (Android)
+If Play Store Expo Go shows “incompatible”, install Expo Go for your SDK from
+[https://expo.dev/go](https://expo.dev/go) (pick your device + latest SDK). Then scan the QR code shown by `npm start`.
+
+## Bonus: test the Edge Function (pending-summary)
+
+1. Make sure `pending-summary` is deployed (`supabase functions deploy pending-summary`).
+2. Open the app → sign in → go to **My Items**.
+3. Create an item with `status = pending` and confirm the summary card shows the correct pending count/total (₹).
+4. Change that item to `done` and confirm the summary updates.
+
+How it works: the app calls `pending-summary` via `supabase.functions.invoke`, and the function computes `pendingCount` + `pendingTotal` for the signed-in user using RLS.
+
+## Bonus: test offline-first (create while offline)
+
+1. Sign in, then turn on airplane mode (or disable Wi‑Fi/data).
+2. Tap `+` and create a new item.
+3. The item should appear immediately (from the local cache).
+4. Turn connectivity back on, and the queued insert should sync to Supabase and update the list.
+
+Note: offline editing is blocked in this take-home version; offline-first is implemented for creating new items only.
 
 ## Trade-offs made
 
 - Chose Realtime as the real-world feature instead of offline-first because it is simpler to implement and demo in the take-home timeline.
+- Bonus Edge Function: `pending-summary` returns pending item count and pending total, and the app shows that summary at the top of the list.
 - Bonus offline-first: create new items while offline using a local cache + a queued insert. When the device reconnects, the queued inserts sync to Supabase and the list updates.
 - On realtime events, the app refetches the full list instead of patching individual rows. This keeps behavior simple and reliable for small/medium lists.
 - Edit screen loads items and finds by id in memory instead of a dedicated `getItemById` query to keep the service layer minimal.
