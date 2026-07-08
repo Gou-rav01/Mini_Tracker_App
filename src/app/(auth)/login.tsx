@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ErrorBanner } from '@/components/ErrorBanner';
+import { FormError } from '@/components/form-error';
 import { Colors } from '@/constants/theme';
 import { signIn } from '@/services/auth';
 
@@ -20,35 +20,32 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  async function handleSubmit() {
+  async function onLogin() {
     setError('');
-
     if (!email.trim() || !password) {
-      setError('Email and password are required.');
+      setError('Email and password required');
       return;
     }
 
-    setIsSubmitting(true);
-    const { error: authError } = await signIn(email.trim(), password);
-    setIsSubmitting(false);
-
-    if (authError) {
-      setError(authError.message);
-    }
+    setBusy(true);
+    const res = await signIn(email.trim(), password);
+    setBusy(false);
+    if (res.error) setError(res.error);
+    if (!res.error && res.data) router.replace('/(app)');
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.wrap}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.inner}
       >
         <Text style={styles.title}>Mini Tracker</Text>
-        <Text style={styles.subtitle}>Sign in to manage your items</Text>
+        <Text style={styles.hint}>Sign in to continue</Text>
 
-        <ErrorBanner message={error} />
+        <FormError text={error} />
 
         <TextInput
           autoCapitalize="none"
@@ -60,7 +57,6 @@ export default function LoginScreen() {
           value={email}
           onChangeText={setEmail}
         />
-
         <TextInput
           autoCapitalize="none"
           autoComplete="password"
@@ -72,16 +68,8 @@ export default function LoginScreen() {
           onChangeText={setPassword}
         />
 
-        <Pressable
-          disabled={isSubmitting}
-          style={[styles.button, isSubmitting && styles.buttonDisabled]}
-          onPress={handleSubmit}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>Sign In</Text>
-          )}
+        <Pressable disabled={busy} style={[styles.btn, busy && styles.btnOff]} onPress={onLogin}>
+          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.btnLabel}>Sign in</Text>}
         </Pressable>
 
         <View style={styles.footer}>
@@ -96,26 +84,10 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-  inner: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: Colors.light.text,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: Colors.light.textSecondary,
-    marginBottom: 24,
-  },
+  wrap: { flex: 1, backgroundColor: Colors.light.background },
+  inner: { flex: 1, justifyContent: 'center', padding: 24 },
+  title: { fontSize: 28, fontWeight: '700', color: Colors.light.text, marginBottom: 8 },
+  hint: { fontSize: 16, color: Colors.light.textSecondary, marginBottom: 24 },
   input: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
@@ -127,33 +99,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     color: Colors.light.text,
   },
-  button: {
+  btn: {
     backgroundColor: '#2563EB',
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
   },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 20,
-  },
-  footerText: {
-    color: Colors.light.textSecondary,
-    fontSize: 15,
-  },
-  link: {
-    color: '#2563EB',
-    fontSize: 15,
-    fontWeight: '600',
-  },
+  btnOff: { opacity: 0.7 },
+  btnLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  footer: { flexDirection: 'row', justifyContent: 'center', marginTop: 20 },
+  footerText: { color: Colors.light.textSecondary, fontSize: 15 },
+  link: { color: '#2563EB', fontSize: 15, fontWeight: '600' },
 });
