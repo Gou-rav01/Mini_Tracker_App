@@ -12,101 +12,74 @@ import {
   View,
 } from 'react-native';
 
-import { ErrorBanner } from '@/components/ErrorBanner';
+import { FormError } from '@/components/form-error';
 import { Colors } from '@/constants/theme';
-import { createItem, fetchItems, updateItem } from '@/services/items';
 import { useAuth } from '@/hooks/useAuth';
+import { addItem, getItems, saveItem } from '@/services/items';
 import type { ItemStatus } from '@/types/item';
 
 export default function ItemFormScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { user } = useAuth();
-  const isEditing = Boolean(id);
+  const editing = Boolean(id);
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [status, setStatus] = useState<ItemStatus>('pending');
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(isEditing);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(editing);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!id) {
-      return;
-    }
+    if (!id) return;
 
-    async function loadItem() {
-      try {
-        const items = await fetchItems();
-        const item = items.find((row) => row.id === id);
-
-        if (!item) {
-          setError('Item not found.');
+    getItems()
+      .then((rows) => {
+        const row = rows.find((r) => r.id === id);
+        if (!row) {
+          setError('Not found');
           return;
         }
-
-        setTitle(item.title);
-        setAmount(String(item.amount));
-        setStatus(item.status);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to load item.';
-        setError(message);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    loadItem();
+        setTitle(row.title);
+        setAmount(String(row.amount));
+        setStatus(row.status);
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : 'Load failed'))
+      .finally(() => setLoading(false));
   }, [id]);
 
-  async function handleSubmit() {
+  async function save() {
     setError('');
-
     if (!title.trim()) {
-      setError('Title is required.');
+      setError('Title required');
       return;
     }
 
-    const parsedAmount = Number(amount);
-    if (Number.isNaN(parsedAmount) || parsedAmount < 0) {
-      setError('Enter a valid amount (0 or greater).');
+    const amt = Number(amount);
+    if (Number.isNaN(amt) || amt < 0) {
+      setError('Invalid amount');
       return;
     }
+    if (!user) return;
 
-    if (!user) {
-      setError('You must be signed in.');
-      return;
-    }
-
-    setIsSubmitting(true);
-
+    setBusy(true);
     try {
-      if (isEditing && id) {
-        await updateItem(id, {
-          title,
-          amount: parsedAmount,
-          status,
-        });
+      if (editing && id) {
+        await saveItem(id, { title, amount: amt, status });
       } else {
-        await createItem(user.id, {
-          title,
-          amount: parsedAmount,
-          status,
-        });
+        await addItem(user.id, { title, amount: amt, status });
       }
-
       router.back();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to save item.';
-      setError(message);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Save failed');
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
   }
 
-  if (isLoading) {
+  if (loading) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
     );
@@ -115,16 +88,15 @@ export default function ItemFormScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}
+      style={styles.wrap}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>{isEditing ? 'Edit item' : 'New item'}</Text>
-
-        <ErrorBanner message={error} />
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text style={styles.heading}>{editing ? 'Edit' : 'New item'}</Text>
+        <FormError text={error} />
 
         <Text style={styles.label}>Title</Text>
         <TextInput
-          placeholder="e.g. Electric bill"
+          placeholder="Electric bill"
           placeholderTextColor={Colors.light.textSecondary}
           style={styles.input}
           value={title}
@@ -143,45 +115,29 @@ export default function ItemFormScreen() {
 
         <Text style={styles.label}>Status</Text>
         <View style={styles.statusRow}>
-          {(['pending', 'done'] as ItemStatus[]).map((value) => {
-            const selected = status === value;
-            return (
-              <Pressable
-                key={value}
-                style={[styles.statusChip, selected && styles.statusChipSelected]}
-                onPress={() => setStatus(value)}
-              >
-                <Text style={[styles.statusChipText, selected && styles.statusChipTextSelected]}>
-                  {value === 'pending' ? 'Pending' : 'Done'}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {(['pending', 'done'] as ItemStatus[]).map((s) => (
+            <Pressable
+              key={s}
+              style={[styles.chip, status === s && styles.chipOn]}
+              onPress={() => setStatus(s)}
+            >
+              <Text style={[styles.chipLabel, status === s && styles.chipLabelOn]}>
+                {s === 'pending' ? 'Pending' : 'Done'}
+              </Text>
+            </Pressable>
+          ))}
         </View>
 
-        <Pressable
-          disabled={isSubmitting}
-          style={[styles.button, isSubmitting && styles.buttonDisabled]}
-          onPress={handleSubmit}
-        >
-          {isSubmitting ? (
+        <Pressable disabled={busy} style={[styles.btn, busy && styles.btnOff]} onPress={save}>
+          {busy ? (
             <ActivityIndicator color="#fff" />
           ) : (
-            <Text style={styles.buttonText}>{isEditing ? 'Save changes' : 'Create item'}</Text>
+            <Text style={styles.btnLabel}>{editing ? 'Save' : 'Add'}</Text>
           )}
         </Pressable>
 
-        <Pressable
-          style={styles.cancelButton}
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/(app)');
-            }
-          }}
-        >
-          <Text style={styles.cancelText}>Cancel</Text>
+        <Pressable style={styles.cancel} onPress={() => router.back()}>
+          <Text style={styles.cancelLabel}>Cancel</Text>
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -189,30 +145,11 @@ export default function ItemFormScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  content: {
-    padding: 20,
-  },
-  heading: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.light.text,
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Colors.light.text,
-    marginBottom: 6,
-  },
+  wrap: { flex: 1, backgroundColor: Colors.light.background },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  body: { padding: 20 },
+  heading: { fontSize: 22, fontWeight: '700', color: Colors.light.text, marginBottom: 20 },
+  label: { fontSize: 14, fontWeight: '600', color: Colors.light.text, marginBottom: 6 },
   input: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
@@ -224,12 +161,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     color: Colors.light.text,
   },
-  statusRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 24,
-  },
-  statusChip: {
+  statusRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
+  chip: {
     borderWidth: 1,
     borderColor: '#D1D5DB',
     borderRadius: 999,
@@ -237,38 +170,17 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: '#fff',
   },
-  statusChipSelected: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB',
-  },
-  statusChipText: {
-    color: Colors.light.text,
-    fontWeight: '600',
-  },
-  statusChipTextSelected: {
-    color: '#fff',
-  },
-  button: {
+  chipOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  chipLabel: { color: Colors.light.text, fontWeight: '600' },
+  chipLabelOn: { color: '#fff' },
+  btn: {
     backgroundColor: '#2563EB',
     borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  cancelButton: {
-    alignItems: 'center',
-    marginTop: 14,
-    paddingVertical: 10,
-  },
-  cancelText: {
-    color: Colors.light.textSecondary,
-    fontSize: 15,
-  },
+  btnOff: { opacity: 0.7 },
+  btnLabel: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  cancel: { alignItems: 'center', marginTop: 14, paddingVertical: 10 },
+  cancelLabel: { color: Colors.light.textSecondary, fontSize: 15 },
 });

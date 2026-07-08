@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import {
   ActivityIndicator,
   Alert,
@@ -8,111 +9,92 @@ import {
   Text,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
 
-import { ItemCard } from '@/components/ItemCard';
+import { ItemRow } from '@/components/item-row';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 import { useItems } from '@/hooks/useItems';
 import { signOut } from '@/services/auth';
-import { deleteItem } from '@/services/items';
+import { removeItem } from '@/services/items';
 import type { Item } from '@/types/item';
 
 export default function ItemsScreen() {
   const { user } = useAuth();
-  const { items, setItems, isLoading, isRefreshing, error, loadItems } = useItems();
+  const { items, setItems, loading, refreshing, error, refresh } = useItems();
 
-  function handleEdit(item: Item) {
-    router.push({
-      pathname: '/item-form',
-      params: { id: item.id },
-    });
+  function openEdit(item: Item) {
+    router.push({ pathname: '/item-form', params: { id: item.id } });
   }
 
-  function handleDelete(item: Item) {
-    Alert.alert('Delete item', `Delete "${item.title}"?`, [
+  function confirmDelete(item: Item) {
+    Alert.alert('Delete', `Remove "${item.title}"?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
           try {
-            await deleteItem(item.id);
-            setItems((current) => current.filter((row) => row.id !== item.id));
-          } catch (err) {
-            const message = err instanceof Error ? err.message : 'Failed to delete item.';
-            Alert.alert('Error', message);
+            await removeItem(item.id);
+            setItems((prev) => prev.filter((i) => i.id !== item.id));
+          } catch (e) {
+            Alert.alert('Error', e instanceof Error ? e.message : 'Delete failed');
           }
         },
       },
     ]);
   }
 
-  async function handleSignOut() {
+  async function logout() {
     await signOut();
     router.replace('/login');
   }
 
-  if (isLoading) {
+  if (loading) {
     return (
-      <View style={styles.centered}>
+      <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.wrap}>
       <View style={styles.header}>
         <View>
           <Text style={styles.heading}>My Items</Text>
           <Text style={styles.email}>{user?.email}</Text>
-          <Text style={styles.liveBadge}>Live updates enabled</Text>
         </View>
-        <Pressable onPress={handleSignOut}>
-          <Text style={styles.signOut}>Sign out</Text>
+        <Pressable onPress={logout}>
+          <Text style={styles.logout}>Sign out</Text>
         </Pressable>
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.err}>{error}</Text> : null}
 
       <FlatList
         data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={items.length === 0 ? styles.emptyList : styles.list}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={() => loadItems(true)} />
-        }
-        ListEmptyComponent={
-          <Text style={styles.emptyText}>No items yet. Tap + to add your first bill.</Text>
-        }
+        keyExtractor={(i) => i.id}
+        contentContainerStyle={items.length ? styles.list : styles.listEmpty}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => refresh(true)} />}
+        ListEmptyComponent={<Text style={styles.empty}>Nothing here yet. Tap + to add one.</Text>}
         renderItem={({ item }) => (
-          <ItemCard item={item} onPress={handleEdit} onDelete={handleDelete} />
+          <ItemRow item={item} onPress={openEdit} onDelete={confirmDelete} />
         )}
       />
 
       <Pressable style={styles.fab} onPress={() => router.push('/item-form')}>
-        <Text style={styles.fabText}>+</Text>
+        <Text style={styles.fabLabel}>+</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F9FAFB',
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F9FAFB',
-  },
+  wrap: { flex: 1, backgroundColor: '#F9FAFB' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F9FAFB' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
@@ -120,42 +102,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  heading: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Colors.light.text,
-  },
-  email: {
-    fontSize: 13,
-    color: Colors.light.textSecondary,
-    marginTop: 2,
-  },
-  liveBadge: {
-    fontSize: 11,
-    color: '#059669',
-    marginTop: 4,
-    fontWeight: '600',
-  },
-  signOut: {
-    color: '#2563EB',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  list: {
-    padding: 16,
-    paddingBottom: 96,
-  },
-  emptyList: {
-    flexGrow: 1,
-    padding: 16,
-    justifyContent: 'center',
-  },
-  emptyText: {
-    textAlign: 'center',
-    color: Colors.light.textSecondary,
-    fontSize: 15,
-  },
-  error: {
+  heading: { fontSize: 22, fontWeight: '700', color: Colors.light.text },
+  email: { fontSize: 13, color: Colors.light.textSecondary, marginTop: 2 },
+  logout: { color: '#2563EB', fontSize: 14, fontWeight: '600' },
+  list: { padding: 16, paddingBottom: 96 },
+  listEmpty: { flexGrow: 1, padding: 16, justifyContent: 'center' },
+  empty: { textAlign: 'center', color: Colors.light.textSecondary, fontSize: 15 },
+  err: {
     color: '#DC2626',
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -177,10 +130,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
   },
-  fabText: {
-    color: '#fff',
-    fontSize: 28,
-    lineHeight: 30,
-    fontWeight: '400',
-  },
+  fabLabel: { color: '#fff', fontSize: 28, lineHeight: 30 },
 });

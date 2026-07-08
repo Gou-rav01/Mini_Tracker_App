@@ -1,20 +1,17 @@
 import { supabase } from '@/services/supabase';
 import type { Item, ItemInput } from '@/types/item';
 
-export async function fetchItems(): Promise<Item[]> {
+export async function getItems() {
   const { data, error } = await supabase
     .from('items')
     .select('*')
     .order('created_at', { ascending: false });
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return (data ?? []) as Item[];
 }
 
-export async function createItem(userId: string, input: ItemInput): Promise<Item> {
+export async function addItem(userId: string, input: ItemInput) {
   const { data, error } = await supabase
     .from('items')
     .insert({
@@ -26,59 +23,42 @@ export async function createItem(userId: string, input: ItemInput): Promise<Item
     .select()
     .single();
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return data as Item;
 }
 
-export async function updateItem(id: string, input: Partial<ItemInput>): Promise<Item> {
-  const payload: Partial<ItemInput> = {};
-
-  if (input.title !== undefined) {
-    payload.title = input.title.trim();
-  }
-  if (input.amount !== undefined) {
-    payload.amount = input.amount;
-  }
-  if (input.status !== undefined) {
-    payload.status = input.status;
-  }
+export async function saveItem(id: string, input: Partial<ItemInput>) {
+  const patch: Partial<ItemInput> = {};
+  if (input.title != null) patch.title = input.title.trim();
+  if (input.amount != null) patch.amount = input.amount;
+  if (input.status != null) patch.status = input.status;
 
   const { data, error } = await supabase
     .from('items')
-    .update(payload as never)
+    .update(patch as never)
     .eq('id', id)
     .select()
     .single();
 
-  if (error) {
-    throw error;
-  }
-
+  if (error) throw error;
   return data as Item;
 }
 
-export async function deleteItem(id: string) {
+export async function removeItem(id: string) {
   const { error } = await supabase.from('items').delete().eq('id', id);
-
-  if (error) {
-    throw error;
-  }
+  if (error) throw error;
 }
 
-export function formatAmount(amount: number) {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-  }).format(amount);
+export function money(n: number) {
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(n);
 }
 
-export function formatDate(isoDate: string) {
-  return new Date(isoDate).toLocaleDateString(undefined, {
+export function shortDate(iso: string) {
+  return new Date(iso).toLocaleString('en-IN', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
