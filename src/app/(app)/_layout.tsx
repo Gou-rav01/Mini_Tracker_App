@@ -5,19 +5,17 @@ import { Colors } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
 
 export default function AppLayout() {
-  const { session, isLoading } = useAuth();
+  const { session, loading } = useAuth();
 
-  if (isLoading) {
+  if (loading) {
     return (
-      <View style={styles.loading}>
+      <View style={styles.center}>
         <ActivityIndicator size="large" color="#2563EB" />
       </View>
     );
   }
 
-  if (!session) {
-    return <Redirect href="/login" />;
-  }
+  if (!session) return <Redirect href="/login" />;
 
   return (
     <Stack>
@@ -28,7 +26,7 @@ export default function AppLayout() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
+  center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',

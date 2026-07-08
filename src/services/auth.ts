@@ -1,67 +1,43 @@
-import type { AuthError as SupabaseAuthError } from '@supabase/supabase-js';
+import type { AuthError } from '@supabase/supabase-js';
 
 import { supabase } from '@/services/supabase';
-import type { AuthError } from '@/types/auth';
 
-function mapAuthError(error: SupabaseAuthError): AuthError {
-  const message = error.message.toLowerCase();
+function authMessage(err: AuthError | Error): string {
+  const msg = err.message.toLowerCase();
 
-  if (message.includes('invalid login credentials') || message.includes('invalid email or password')) {
-    return { message: 'Incorrect email or password.', type: 'auth' };
+  if (msg.includes('invalid login credentials')) {
+    return 'Wrong email or password';
+  }
+  if (msg.includes('already registered')) {
+    return 'Email already in use';
+  }
+  if (msg.includes('fetch') || err instanceof TypeError) {
+    return 'Network error. Try again.';
   }
 
-  if (message.includes('user already registered') || message.includes('already been registered')) {
-    return { message: 'An account with this email already exists.', type: 'auth' };
-  }
-
-  if (message.includes('password') && message.includes('least')) {
-    return { message: error.message, type: 'validation' };
-  }
-
-  if (message.includes('network') || message.includes('fetch')) {
-    return { message: 'Network error. Check your connection and try again.', type: 'network' };
-  }
-
-  return { message: error.message, type: 'unknown' };
-}
-
-function mapUnknownError(error: unknown): AuthError {
-  if (error instanceof TypeError) {
-    return { message: 'Network error. Check your connection and try again.', type: 'network' };
-  }
-
-  return { message: 'Something went wrong. Please try again.', type: 'unknown' };
+  return err.message;
 }
 
 export async function signUp(email: string, password: string) {
   try {
     const { data, error } = await supabase.auth.signUp({ email, password });
-
-    if (error) {
-      return { data: null, error: mapAuthError(error) };
-    }
-
+    if (error) return { data: null, error: authMessage(error) };
     return { data, error: null };
-  } catch (error) {
-    return { data: null, error: mapUnknownError(error) };
+  } catch (e) {
+    return { data: null, error: authMessage(e as Error) };
   }
 }
 
 export async function signIn(email: string, password: string) {
   try {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-    if (error) {
-      return { data: null, error: mapAuthError(error) };
-    }
-
+    if (error) return { data: null, error: authMessage(error) };
     return { data, error: null };
-  } catch (error) {
-    return { data: null, error: mapUnknownError(error) };
+  } catch (e) {
+    return { data: null, error: authMessage(e as Error) };
   }
 }
 
 export async function signOut() {
-  const { error } = await supabase.auth.signOut();
-  return { error: error ? mapAuthError(error) : null };
+  await supabase.auth.signOut();
 }

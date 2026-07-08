@@ -1,62 +1,46 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { getItems } from '@/services/items';
 import { supabase } from '@/services/supabase';
-import { fetchItems } from '@/services/items';
 import type { Item } from '@/types/item';
 
 export function useItems() {
   const [items, setItems] = useState<Item[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const loadItems = useCallback(async (isPullToRefresh = false) => {
-    if (isPullToRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
+  const refresh = useCallback(async (pull = false) => {
+    if (pull) setRefreshing(true);
+    else setLoading(true);
 
     try {
       setError('');
-      const data = await fetchItems();
-      setItems(data);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to load items.';
-      setError(message);
+      setItems(await getItems());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load items');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      setLoading(false);
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    loadItems();
-  }, [loadItems]);
+    refresh();
+  }, [refresh]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel('items-realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'items' },
-        () => {
-          loadItems(true);
-        },
-      )
+    const ch = supabase
+      .channel('items-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, () => {
+        refresh(true);
+      })
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(ch);
     };
-  }, [loadItems]);
+  }, [refresh]);
 
-  return {
-    items,
-    setItems,
-    isLoading,
-    isRefreshing,
-    error,
-    loadItems,
-  };
+  return { items, setItems, loading, refreshing, error, refresh };
 }

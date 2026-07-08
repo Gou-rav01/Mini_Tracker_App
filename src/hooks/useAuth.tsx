@@ -1,52 +1,41 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 import { supabase } from '@/services/supabase';
 
-interface AuthContextValue {
+type Ctx = {
   session: Session | null;
   user: User | null;
-  isLoading: boolean;
-}
+  loading: boolean;
+};
 
-const AuthContext = createContext<AuthContextValue>({
-  session: null,
-  user: null,
-  isLoading: true,
-});
+const AuthCtx = createContext<Ctx>({ session: null, user: null, loading: true });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
-      setIsLoading(false);
+      setLoading(false);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setIsLoading(false);
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      setLoading(false);
     });
 
-    return () => {
-      subscription.subscription.unsubscribe();
-    };
+    return () => sub.subscription.unsubscribe();
   }, []);
 
-  const value = useMemo(
-    () => ({
-      session,
-      user: session?.user ?? null,
-      isLoading,
-    }),
-    [session, isLoading],
+  return (
+    <AuthCtx.Provider value={{ session, user: session?.user ?? null, loading }}>
+      {children}
+    </AuthCtx.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
-  return useContext(AuthContext);
+  return useContext(AuthCtx);
 }

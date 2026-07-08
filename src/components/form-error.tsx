@@ -1,25 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Colors } from '@/constants/theme';
-
-interface ErrorBannerProps {
-  message: string;
-}
-
-export function ErrorBanner({ message }: ErrorBannerProps) {
-  if (!message) {
-    return null;
-  }
+export function FormError({ text }: { text: string }) {
+  if (!text) return null;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>{message}</Text>
+    <View style={styles.box}>
+      <Text style={styles.text}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  box: {
     backgroundColor: '#FEE2E2',
     borderColor: '#FECACA',
     borderWidth: 1,
